@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Zero-admin Vencord + completeDiscordQuest installer for Windows.
+    Zero-admin Vencord + custom userplugin installer for Windows.
 .DESCRIPTION
     Made by Adib A.K.A Azure (Discord: __azuree__ | https://adibdev.me/)
     Safe for: irm https://raw.githubusercontent.com/Adib23704/vault/refs/heads/master/vc_plgns/quest.ps1 | iex
@@ -13,9 +13,14 @@
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-    $VencordRepo  = 'Vendicated/Vencord'
-    $PluginRepo   = 'Adib23704/completeDiscordQuest-Vencord'
-    $PluginCommit = 'e04cb4e7cd8a2ccbc8dcd477a8a136f924eadb52'
+    $VencordRepo = 'Vendicated/Vencord'
+    $Plugins = @(
+        @{ Key = 'completeDiscordQuest'; DisplayName = 'CompleteDiscordQuest'; Repo = 'Adib23704/completeDiscordQuest-Vencord'; Branch = 'main' }
+        @{ Key = 'vcUtilities';          DisplayName = 'VoiceChatUtilities';   Repo = 'Adib23704/voiceChatUtilities-Vencord';   Branch = 'master' }
+        @{ Key = 'gamePlayTime';         DisplayName = 'PlayTime';             Repo = 'Adib23704/gamePlayTime-Vencord';         Branch = 'main' }
+        @{ Key = 'imageTools';           DisplayName = 'ImageTools';           Repo = 'Adib23704/imageTools-Vencord';           Branch = 'main' }
+        @{ Key = 'fakeDeafen';           DisplayName = 'FakeDeafen';           Repo = 'Adib23704/fakeDeafen-Vencord';           Branch = 'main' }
+    )
 
     $InstallDir = Join-Path $env:LOCALAPPDATA 'VencordQuest'
     $StageDir   = "$InstallDir.staging"
@@ -48,7 +53,7 @@
 
     function Get-File([string]$Url, [string]$OutPath) {
         Invoke-WebRequest -Uri $Url -OutFile $OutPath -UseBasicParsing -Headers @{
-            'User-Agent' = 'VencordQuestSetup/2.0'
+            'User-Agent' = 'VencordPluginSetup/2.1'
         }
     }
 
@@ -82,6 +87,49 @@
         if ($code -ne 0) {
             $tail = if ($null -ne $out) { (@($out | Select-Object -Last 25)) -join "`n" } else { '(no output)' }
             throw "Command '$Exe $($CmdArgs -join ' ')' failed (exit $code).`n--- Last output ---`n$tail`nFull log: $LogFile"
+        }
+    }
+
+    function Resolve-PluginSelection([string]$RawInput, [array]$Catalog) {
+        $trimmed = $RawInput.Trim()
+        if ([string]::IsNullOrWhiteSpace($trimmed)) { return @() }
+        if ($trimmed -match '^(?i)(a|all)$') { return $Catalog }
+
+        $tokens = @($trimmed -split '[,\s]+' | Where-Object { $_ -ne '' })
+        $picked = New-Object System.Collections.Generic.List[hashtable]
+        $seen = @{}
+        foreach ($tok in $tokens) {
+            $num = 0
+            if (-not [int]::TryParse($tok, [ref]$num) -or $num -lt 1 -or $num -gt $Catalog.Count) {
+                return @()
+            }
+            if (-not $seen.ContainsKey($num)) {
+                $seen[$num] = $true
+                $picked.Add($Catalog[$num - 1])
+            }
+        }
+        return $picked.ToArray()
+    }
+
+    function Select-Plugins([array]$Catalog) {
+        Write-Host '  Select plugin(s) to install:' -ForegroundColor White
+        for ($i = 0; $i -lt $Catalog.Count; $i++) {
+            $p = $Catalog[$i]
+            Write-Host ("    [{0}] {1} ({2})" -f ($i + 1), $p.Key, $p.DisplayName)
+        }
+        Write-Host '    [A] All plugins'
+        Write-Host ''
+
+        while ($true) {
+            $raw = Read-Host '  Enter choice (e.g. 1, 1,3, or A)'
+            $chosen = @(Resolve-PluginSelection -RawInput $raw -Catalog $Catalog)
+            if ($chosen.Count -gt 0) {
+                $names = ($chosen | ForEach-Object { $_.Key }) -join ', '
+                Write-Ok "Selected: $names"
+                Write-Host ''
+                return $chosen
+            }
+            Write-Warn "Invalid selection. Enter numbers 1-$($Catalog.Count) (comma or space separated) or A."
         }
     }
 
@@ -164,7 +212,7 @@
         $expectedSha = $null
         try {
             $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/pnpm/pnpm/releases/tags/v$RequiredVersion" -UseBasicParsing -Headers @{
-                'User-Agent' = 'VencordQuestSetup/2.0'
+                'User-Agent' = 'VencordPluginSetup/2.1'
             }
             $asset = $rel.assets | Where-Object { $_.name -eq $assetName } | Select-Object -First 1
             if ($asset -and $asset.PSObject.Properties['digest'] -and $asset.digest -match '^sha256:([0-9a-f]{64})$') {
@@ -193,13 +241,16 @@
         Clear-Host
         Write-Host ''
         Write-Host '============================================================' -ForegroundColor DarkCyan
-        Write-Host '         CUSTOM DISCORD VENCORD QUEST PLUGIN SETUP' -ForegroundColor White
+        Write-Host '           CUSTOM DISCORD VENCORD PLUGIN SETUP' -ForegroundColor White
         Write-Host '============================================================' -ForegroundColor DarkCyan
         Write-Host '  Made by Adib A.K.A Azure'
         Write-Host '  Discord: __azuree__  |  https://adibdev.me/'
         Write-Host "  Install Dir: $InstallDir"
         Write-Host '============================================================' -ForegroundColor DarkCyan
         Write-Host ''
+
+        $selectedPlugins = @(Select-Plugins -Catalog $Plugins)
+        $selectedKeys    = @($selectedPlugins | ForEach-Object { $_.Key })
 
         if (Test-Path -LiteralPath $LogFile) {
             Remove-Item -LiteralPath $LogFile -Force
@@ -222,7 +273,7 @@
         $vencordHash = 'custom'
         try {
             $commitInfo = Invoke-RestMethod -Uri "https://api.github.com/repos/$VencordRepo/commits/main" -UseBasicParsing -Headers @{
-                'User-Agent' = 'VencordQuestSetup/2.0'
+                'User-Agent' = 'VencordPluginSetup/2.1'
             }
             if ($commitInfo.PSObject.Properties['sha'] -and $commitInfo.sha.Length -ge 7) {
                 $vencordHash = $commitInfo.sha.Substring(0, 7)
@@ -234,21 +285,30 @@
         $env:VENCORD_REMOTE = $VencordRepo
         Write-Ok "Vencord source ready (ref: $vencordHash)."
 
-        Write-Step '2/6' "Downloading completeDiscordQuest plugin ($($PluginCommit.Substring(0, 7)))..."
-        $pluginZip = Join-Path $TempDir 'plugin.zip'
-        $pluginExtract = Join-Path $TempDir 'plugin-extract'
-        Get-File -Url "https://github.com/$PluginRepo/archive/$PluginCommit.zip" -OutPath $pluginZip
-        Expand-ZipFast -ZipPath $pluginZip -DestDir $pluginExtract
-        $pluginRoot = Get-ChildItem -LiteralPath $pluginExtract -Directory | Select-Object -First 1
-        if (-not $pluginRoot -or -not (Test-Path -LiteralPath (Join-Path $pluginRoot.FullName 'index.tsx'))) {
-            throw 'Downloaded plugin archive is invalid (missing index.tsx).'
-        }
-
+        Write-Step '2/6' "Downloading selected plugin(s) ($($selectedPlugins.Count))..."
         $userPluginsDir = Join-Path $vencordRoot.FullName 'src\userplugins'
         New-Item -ItemType Directory -Path $userPluginsDir -Force | Out-Null
-        $pluginDest = Join-Path $userPluginsDir 'completeDiscordQuest'
-        Copy-Item -LiteralPath $pluginRoot.FullName -Destination $pluginDest -Recurse -Force
-        Write-Ok 'Plugin staged into src/userplugins/completeDiscordQuest.'
+
+        foreach ($plugin in $selectedPlugins) {
+            $archiveUrl    = "https://github.com/$($plugin.Repo)/archive/refs/heads/$($plugin.Branch).zip"
+            $pluginZip     = Join-Path $TempDir "plugin-$($plugin.Key).zip"
+            $pluginExtract = Join-Path $TempDir "plugin-extract-$($plugin.Key)"
+            Get-File -Url $archiveUrl -OutPath $pluginZip
+            Expand-ZipFast -ZipPath $pluginZip -DestDir $pluginExtract
+
+            $pluginRoot = Get-ChildItem -LiteralPath $pluginExtract -Directory | Select-Object -First 1
+            $hasEntry = $pluginRoot -and (
+                (Test-Path -LiteralPath (Join-Path $pluginRoot.FullName 'index.tsx')) -or
+                (Test-Path -LiteralPath (Join-Path $pluginRoot.FullName 'index.ts'))
+            )
+            if (-not $hasEntry) {
+                throw "Downloaded archive for '$($plugin.Key)' is invalid (missing index.tsx/index.ts)."
+            }
+
+            $pluginDest = Join-Path $userPluginsDir $plugin.Key
+            Copy-Item -LiteralPath $pluginRoot.FullName -Destination $pluginDest -Recurse -Force
+            Write-Ok "Staged $($plugin.Key) ($($plugin.Branch)) into src/userplugins/$($plugin.Key)."
+        }
 
         Write-Step '3/6' 'Checking Node.js (>=22) and pnpm...'
         $pkgJson = Get-Content -LiteralPath (Join-Path $vencordRoot.FullName 'package.json') -Raw | ConvertFrom-Json
@@ -264,7 +324,7 @@
             Stop-DiscordIfRunning
             $existingUserPlugins = Join-Path $InstallDir 'src\userplugins'
             if (Test-Path -LiteralPath $existingUserPlugins) {
-                $extras = @(Get-ChildItem -LiteralPath $existingUserPlugins -Directory | Where-Object { $_.Name -ne 'completeDiscordQuest' })
+                $extras = @(Get-ChildItem -LiteralPath $existingUserPlugins -Directory | Where-Object { $_.Name -notin $selectedKeys })
                 foreach ($extra in $extras) {
                     Copy-Item -LiteralPath $extra.FullName -Destination (Join-Path $userPluginsDir $extra.Name) -Recurse -Force
                     Write-Ok "Preserved existing userplugin: $($extra.Name)"
@@ -305,11 +365,12 @@
         }
 
         $Succeeded = $true
+        $enableList = ($selectedPlugins | ForEach-Object { '"' + $_.DisplayName + '"' }) -join ', '
         Write-Host ''
         Write-Host '============================================================' -ForegroundColor Green
         Write-Host '  Setup complete!' -ForegroundColor Green
         Write-Host '  1. Restart Discord and open User Settings -> Vencord -> Plugins.'
-        Write-Host '  2. Enable "CompleteDiscordQuest".'
+        Write-Host "  2. Enable $enableList."
         Write-Host "  Note: Keep $InstallDir (Discord loads Vencord from dist/)."
         Write-Host '============================================================' -ForegroundColor Green
         Write-Host ''
