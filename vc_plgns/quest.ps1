@@ -15,7 +15,7 @@
 
     $VencordRepo  = 'Vendicated/Vencord'
     $PluginRepo   = 'Adib23704/completeDiscordQuest-Vencord'
-    $PluginCommit = '792b8b3350d830c0c778d94da3641e169960dfa6'
+    $PluginCommit = 'e04cb4e7cd8a2ccbc8dcd477a8a136f924eadb52'
 
     $InstallDir = Join-Path $env:LOCALAPPDATA 'VencordQuest'
     $StageDir   = "$InstallDir.staging"
