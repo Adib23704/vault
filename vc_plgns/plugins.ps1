@@ -3,7 +3,7 @@
     Zero-admin Vencord + custom userplugin installer for Windows.
 .DESCRIPTION
     Made by Adib A.K.A Azure (Discord: __azuree__ | https://adibdev.me/)
-    Safe for: irm https://raw.githubusercontent.com/Adib23704/vault/refs/heads/master/vc_plgns/quest.ps1 | iex
+    Safe for: irm https://raw.githubusercontent.com/Adib23704/vault/refs/heads/master/vc_plgns/plugins.ps1 | iex
 #>
 
 & {
