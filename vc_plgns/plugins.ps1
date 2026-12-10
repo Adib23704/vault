@@ -20,6 +20,7 @@
         @{ Key = 'gamePlayTime';         DisplayName = 'PlayTime';             Repo = 'Adib23704/gamePlayTime-Vencord';         Branch = 'main' }
         @{ Key = 'imageTools';           DisplayName = 'ImageTools';           Repo = 'Adib23704/imageTools-Vencord';           Branch = 'main' }
         @{ Key = 'fakeDeafen';           DisplayName = 'FakeDeafen';           Repo = 'Adib23704/fakeDeafen-Vencord';           Branch = 'main' }
+        @{ Key = 'lastSeen';           DisplayName = 'LastSeen';           Repo = 'Adib23704/lastSeen-Vencord';           Branch = 'main' }
     )
 
     $InstallDir = Join-Path $env:LOCALAPPDATA 'VencordQuest'
