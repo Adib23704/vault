@@ -118,10 +118,14 @@
             Write-Host ("    [{0}] {1} ({2})" -f ($i + 1), $p.Key, $p.DisplayName)
         }
         Write-Host '    [A] All plugins'
+        Write-Host '    [0] Exit'
         Write-Host ''
 
         while ($true) {
-            $raw = Read-Host '  Enter choice (e.g. 1, 1,3, or A)'
+            $raw = Read-Host '  Enter choice (e.g. 1, 1,3, A, or 0)'
+            if ($raw.Trim() -eq '0') {
+                return @()
+            }
             $chosen = @(Resolve-PluginSelection -RawInput $raw -Catalog $Catalog)
             if ($chosen.Count -gt 0) {
                 $names = ($chosen | ForEach-Object { $_.Key }) -join ', '
@@ -129,7 +133,7 @@
                 Write-Host ''
                 return $chosen
             }
-            Write-Warn "Invalid selection. Enter numbers 1-$($Catalog.Count) (comma or space separated) or A."
+            Write-Warn "Invalid selection. Enter 1-$($Catalog.Count) (comma/space separated), A, or 0 to exit."
         }
     }
 
@@ -250,7 +254,11 @@
         Write-Host ''
 
         $selectedPlugins = @(Select-Plugins -Catalog $Plugins)
-        $selectedKeys    = @($selectedPlugins | ForEach-Object { $_.Key })
+        if ($selectedPlugins.Count -eq 0) {
+            Write-Host '  Setup exited.' -ForegroundColor Yellow
+            return
+        }
+        $selectedKeys = @($selectedPlugins | ForEach-Object { $_.Key })
 
         if (Test-Path -LiteralPath $LogFile) {
             Remove-Item -LiteralPath $LogFile -Force
